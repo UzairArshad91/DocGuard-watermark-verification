@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docguard"
+version = "3.0.0.dev0"
+description = "Encrypted document vault for Windows with controlled editing and a tamper-evident audit trail"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6_Essentials>=6.12",
+    "PySide6_Pdf>=6.12",
+    "cryptography>=43",
+    "openpyxl>=3.1",
+    "pypdf>=5",
+    "python-docx>=1.1",
+    "reportlab>=4.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.gui-scripts]
+docguard = "docguard.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+include = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

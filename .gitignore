@@ -25,8 +25,10 @@ dist/
 Thumbs.db
 
 # Test files
-test_*.py
-testing.py
+/test_*.py
+/testing.py
+.pytest_cache/
+.ruff_cache/
 
 #doc files
 a.docx
