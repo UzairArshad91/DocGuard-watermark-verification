@@ -19,6 +19,16 @@ def default_home() -> Path:
     return Path(os.environ["LOCALAPPDATA"]) / "DocGuard"
 
 
+def load_env(path: Path) -> None:
+    """Read NAME=value lines into the environment. Variables that are already set win."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        name, separator, value = line.partition("=")
+        if separator and not line.lstrip().startswith("#"):
+            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+
+
 class Application:
     def __init__(
         self,
@@ -32,8 +42,7 @@ class Application:
             folder.mkdir(parents=True, exist_ok=True)
         self.database = Database(home / "docguard.db")
         unused = not self.database.one("SELECT 1 FROM users UNION SELECT 1 FROM events LIMIT 1")
-        protector = protector or WindowsProtector()
-        master = load_master_key(home / "master.key", protector, unused)
+        master = load_master_key(home / "master.key", protector or WindowsProtector(), unused)
         self.audit = AuditLog(self.database, master)
         self.accounts = Accounts(self.database, self.audit)
         self.documents = Documents(
@@ -43,5 +52,5 @@ class Application:
             work, self.database, self.audit, self.accounts, self.documents, launch
         )
         self.alerts = Alerts(
-            self.database, self.audit, self.accounts, self.documents, protector
+            self.database, self.audit, self.accounts, self.documents
         )

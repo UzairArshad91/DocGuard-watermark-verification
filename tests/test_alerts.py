@@ -1,20 +1,22 @@
+import os
+
 import pytest
-from conftest import PIN
 
 from docguard.accounts import MAX_ATTEMPTS
+from docguard.application import load_env
 from docguard.errors import AccessDenied, DocGuardError, InvalidInput
 
 
 @pytest.fixture(autouse=True)
-def no_real_key(monkeypatch):
-    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+def fake_key(monkeypatch):
+    monkeypatch.setenv("RESEND_API_KEY", "re_secret")
 
 
 @pytest.fixture
 def outbox(world):
     sent = []
     world.app.alerts._send = lambda *message: sent.append(message)
-    world.app.alerts.configure(world.admin, "boss@example.com", "re_secret")
+    world.app.alerts.configure(world.admin, "boss@example.com")
     return sent
 
 
@@ -66,21 +68,29 @@ def test_turning_alerts_on_does_not_email_the_past(world):
     sent = []
     world.app.alerts._send = lambda *message: sent.append(message)
     world.app.alerts.deliver()
-    world.app.alerts.configure(world.admin, "boss@example.com", "re_secret")
+    world.app.alerts.configure(world.admin, "boss@example.com")
     world.app.alerts.deliver()
     assert sent == []
 
 
-def test_settings_are_checked_and_admin_only(world):
+def test_settings_are_checked_and_admin_only(world, monkeypatch):
     alerts = world.app.alerts
     with pytest.raises(AccessDenied):
-        alerts.configure(world.emp, "me@example.com", "re_x")
-    with pytest.raises(InvalidInput, match="key"):
-        alerts.configure(world.admin, "boss@example.com")
+        alerts.configure(world.emp, "me@example.com")
     with pytest.raises(InvalidInput, match="valid"):
-        alerts.configure(world.admin, "boss", "re_x")
-    alerts.configure(world.admin, "boss@example.com", "re_x")
-    alerts.configure(world.admin, "other@example.com")  # Keeps the stored key.
-    assert alerts.has_key() and alerts.recipient(world.admin) == "other@example.com"
-    assert "re_x" not in " ".join(e["detail"] for e in world.app.audit.entries())
-    assert world.app.accounts.sign_in("Emp", PIN)
+        alerts.configure(world.admin, "boss")
+    alerts.configure(world.admin, "boss@example.com")
+    assert alerts.recipient(world.admin) == "boss@example.com"
+    monkeypatch.delenv("RESEND_API_KEY")
+    with pytest.raises(InvalidInput, match=".env"):
+        alerts.configure(world.admin, "other@example.com")
+    alerts.configure(world.admin, "")  # Turning alerts off needs no key.
+
+
+def test_env_file(tmp_path, monkeypatch):
+    monkeypatch.setattr("os.environ", {"KEPT": "original"})
+    text = "# comment=1\n\nRESEND_API_KEY = \"re_file\"\nKEPT=changed\nnonsense\n"
+    (tmp_path / ".env").write_text(text, encoding="utf-8-sig")
+    load_env(tmp_path / ".env")
+    load_env(tmp_path / "missing")
+    assert os.environ == {"KEPT": "original", "RESEND_API_KEY": "re_file"}

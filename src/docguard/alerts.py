@@ -18,7 +18,6 @@ from types import SimpleNamespace
 
 from .accounts import Accounts, User, valid_email
 from .audit import AuditLog
-from .crypto import KeyProtector
 from .database import Database
 from .documents import Documents
 from .errors import DocGuardError, InvalidInput
@@ -68,14 +67,12 @@ class Alerts:
         audit: AuditLog,
         accounts: Accounts,
         documents: Documents,
-        protector: KeyProtector,
         send: Callable[[str, str, str, str], None] = send_with_resend,
     ):
         self._db = database
         self._audit = audit
         self._accounts = accounts
         self._documents = documents
-        self._protector = protector
         self._send = send
         self._known_problems: set[str] = set()
         self._stop = threading.Event()
@@ -92,31 +89,26 @@ class Alerts:
     def _set(connection: sqlite3.Connection, name: str, value: str) -> None:
         connection.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (name, value))
 
-    def _key(self) -> str:
-        stored = self._get("resend_key")
-        if stored:
-            return self._protector.unprotect(bytes.fromhex(stored)).decode()
-        return os.environ.get("RESEND_API_KEY", "")
+    @staticmethod
+    def _key() -> str:
+        return os.environ.get("RESEND_API_KEY", "").strip()
 
     def recipient(self, actor: User) -> str:
         self._accounts.require(actor, admin=True)
         return self._get("alert_email")
 
     def has_key(self) -> bool:
-        return bool(self._get("resend_key") or os.environ.get("RESEND_API_KEY"))
+        return bool(self._key())
 
-    def configure(self, actor: User, recipient: str, key: str = "") -> None:
-        """Save the settings. An empty recipient turns alerts off; an empty key keeps the old."""
+    def configure(self, actor: User, recipient: str) -> None:
+        """Choose who gets the alerts. An empty address turns them off."""
         actor = self._accounts.require(actor, admin=True)
-        recipient, key = recipient.strip(), key.strip()
+        recipient = recipient.strip()
         if recipient and not valid_email(recipient):
             raise InvalidInput("Enter a valid email address")
-        if recipient and not key and not self.has_key():
-            raise InvalidInput("Enter your Resend API key")
+        if recipient and not self.has_key():
+            raise InvalidInput("Add RESEND_API_KEY to the .env file, then restart DocGuard")
         with self._db.transaction() as connection:
-            if key:
-                protected = self._protector.protect(key.encode()).hex()
-                self._set(connection, "resend_key", protected)
             if recipient and not self._get("alert_email"):
                 # Start from now instead of emailing everything that ever happened.
                 last = connection.execute("SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0]

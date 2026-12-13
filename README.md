@@ -42,6 +42,9 @@ python -m venv .venv
 Demo mode uses sample people and documents in its own folder. The sign-in page lists the
 accounts. Leave out `--demo` to create a real vault in `%LOCALAPPDATA%\DocGuard`.
 
+For email alerts, copy `.env.example` to `.env`, add your Resend API key, restart DocGuard and
+choose the recipient on the Alerts page. Git ignores `.env`.
+
 Run the checks with `.venv\Scripts\ruff check` and `.venv\Scripts\pytest`.
 
 ## How it works

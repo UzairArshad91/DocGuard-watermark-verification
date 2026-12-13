@@ -276,10 +276,7 @@ class AlertsPage(Page):
         form.setSpacing(12)
         self.email = QLineEdit()
         self.email.setPlaceholderText("Leave empty to turn alerts off")
-        self.key = QLineEdit()
-        self.key.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow("Send alerts to", self.email)
-        form.addRow("Resend API key", self.key)
         self.body.addLayout(form)
         row = QHBoxLayout()
         row.addWidget(button("Save", self.save, "primary"))
@@ -298,17 +295,17 @@ class AlertsPage(Page):
             show_status(self.status, str(exc), error=True)
             return
         self.email.setText(recipient)
-        saved = self._app.alerts.has_key()
-        self.key.setPlaceholderText("Saved. Type here to replace it." if saved else "re_...")
         self.test_button.setEnabled(bool(recipient))
+        if not self._app.alerts.has_key():
+            text = "No Resend key found. Add RESEND_API_KEY to the .env file and restart DocGuard."
+            show_status(self.status, text, error=True)
         if self._app.alerts.last_error:
             show_status(self.status, self._app.alerts.last_error, error=True)
 
     def save(self):
-        email, key = self.email.text(), self.key.text()
+        email = self.email.text()
         success = "Alerts are on." if email.strip() else "Alerts are off."
-        if self.attempt(lambda: self._app.alerts.configure(self._user, email, key), success):
-            self.key.clear()
+        self.attempt(lambda: self._app.alerts.configure(self._user, email), success)
 
     def test(self):
         self.test_button.setEnabled(False)

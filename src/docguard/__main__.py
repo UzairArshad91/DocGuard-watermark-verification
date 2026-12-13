@@ -4,12 +4,13 @@ import argparse
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from PySide6.QtCore import QLockFile
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import demo
-from .application import Application, default_home
+from .application import Application, default_home, load_env
 from .errors import DocGuardError
 from .ui.window import MainWindow
 
@@ -19,6 +20,7 @@ def main() -> int:
     parser.add_argument("--demo", action="store_true", help="use sample data in its own folder")
     options = parser.parse_args()
 
+    load_env(Path(__file__).resolve().parents[2] / ".env")  # The project folder.
     home = default_home()
     if options.demo:
         home = home.with_name(home.name + "-demo")
