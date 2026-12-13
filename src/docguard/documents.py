@@ -189,8 +189,16 @@ class Documents:
         write_atomic(target, data)
 
     def check_integrity(self, actor: User) -> list[str]:
-        """Decrypt every version and verify the log. Returns the problems found."""
+        """Run find_problems() for an administrator and record that they did."""
         actor = self._accounts.require(actor, admin=True)
+        problems = self.find_problems()
+        with self._db.transaction() as connection:
+            detail = f"{len(problems)} problems found" if problems else "No problems found"
+            self._audit.record(connection, actor, "integrity_checked", detail)
+        return problems
+
+    def find_problems(self) -> list[str]:
+        """Decrypt every version and verify the log."""
         problems = []
         for row in self._db.all(
             "SELECT d.*, v.number FROM versions v JOIN documents d ON d.id=v.document_id"
@@ -203,9 +211,6 @@ class Documents:
         broken = self._audit.first_broken_entry()
         if broken is not None:
             problems.append(f"Activity log: entries were altered from entry {broken} onwards")
-        with self._db.transaction() as connection:
-            detail = f"{len(problems)} problems found" if problems else "No problems found"
-            self._audit.record(connection, actor, "integrity_checked", detail)
         return problems
 
     # Recipients and sending

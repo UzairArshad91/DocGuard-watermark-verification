@@ -21,6 +21,8 @@ Excel they already use. A stored file that is uploaded or copied elsewhere is un
   changed, and one-click restore. Nothing is overwritten.
 - **Tamper detection.** Altered, swapped or missing files fail the integrity check, and so do
   edited or deleted log entries.
+- **Email alerts.** Optional emails through Resend when stored data was altered, an account
+  is locked, or an unprotected copy is exported. Set them up on the admin's Alerts page.
 - **Crash recovery.** Saved work left behind by a crash is stored at the next start.
 - **PDF viewing.** PDFs are view-only and shown from memory, never written to disk.
 
@@ -66,6 +68,7 @@ flowchart LR
 | `documents.py` | Vault, versions, restore, export, sending |
 | `editing.py` | Working copies, save detection, crash recovery |
 | `audit.py` | Activity log that reveals changes |
+| `alerts.py` | Regular tamper checks and email alerts |
 | `formats.py` | Reading, comparing and watermarking files |
 | `ui/` | The interface; it holds no security rules |
 
@@ -85,8 +88,5 @@ Permissions are enforced in the services, not by hiding buttons.
 
 ## Not finished yet
 
-- Key backup and recovery
-- Import of users and logs from the previous version
 - Delivery of sent documents: "Send" prepares and records a watermarked copy only
-- Email alerts
-- Windows installer
+- Removal of the previous version's files

@@ -61,7 +61,7 @@ def test_employee_edits_and_admin_sees_it(qt, window, world):
     window._sign_out()
 
     workspace = sign_in(window, "Admin")
-    assert workspace.pages.count() == 4
+    assert workspace.pages.count() == 5
     history = HistoryDialog(window, world.app, world.admin, world.app.documents.get(world.doc))
     assert history.table.item(0, 1).text() == "Emp"
     assert "+ Salary: 5" in history.changes.toPlainText()

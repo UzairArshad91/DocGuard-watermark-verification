@@ -48,11 +48,13 @@ def main() -> int:
         QMessageBox.critical(None, "DocGuard cannot start", str(exc))
         return 1
     app.editing.start()
+    app.alerts.start()
     window = MainWindow(app, demo.HINT if options.demo else "")
     window.show()
     try:
         return qt.exec()
     finally:
+        app.alerts.stop()
         app.editing.stop()
 
 

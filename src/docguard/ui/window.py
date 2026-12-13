@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..accounts import User
 from ..application import Application
-from .admin_pages import ActivityPage, RecipientsPage, UsersPage
+from .admin_pages import ActivityPage, AlertsPage, RecipientsPage, UsersPage
 from .common import button, label
 from .documents_page import DocumentsPage
 from .sign_in import SignInPage
@@ -46,6 +46,7 @@ class Workspace(QWidget):
                 ("Activity", ActivityPage(app, user)),
                 ("Users", UsersPage(app, user)),
                 ("Recipients", RecipientsPage(app, user)),
+                ("Alerts", AlertsPage(app, user)),
             ]
         else:
             pages.append(("My activity", ActivityPage(app, user)))

@@ -93,6 +93,7 @@ class Accounts:
             wait = int(row["locked_until"] - time.time()) + 1
             raise AccessDenied(f"Too many wrong attempts. Try again in {wait} seconds.")
         correct = pin_matches(pin, row["pin_hash"] if row else _DUMMY_HASH)
+        locked = False
         with self._db.transaction() as connection:
             if row is not None and correct:
                 connection.execute(
@@ -106,12 +107,16 @@ class Accounts:
                 attempts = connection.execute(
                     "SELECT failed_attempts FROM users WHERE id=?", (row["id"],)
                 ).fetchone()[0]
-                if attempts >= MAX_ATTEMPTS:
+                locked = attempts >= MAX_ATTEMPTS
+                if locked:
                     connection.execute(
                         "UPDATE users SET failed_attempts=0, locked_until=? WHERE id=?",
                         (time.time() + LOCK_SECONDS, row["id"]),
                     )
             self._audit.record(connection, _user(row) if row else None, failure)
+            if locked:
+                detail = f"{MAX_ATTEMPTS} wrong PINs"
+                self._audit.record(connection, _user(row), "account_locked", detail)
         raise AccessDenied("The name or PIN is not correct")
 
     # Managing users

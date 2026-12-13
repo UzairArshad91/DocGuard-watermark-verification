@@ -1,7 +1,15 @@
 """Activity, users and recipients."""
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QMessageBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..accounts import User
 from ..application import Application
@@ -37,6 +45,9 @@ ACTIONS = {
     "recipient_added": "Approved recipient",
     "recipient_removed": "Removed recipient",
     "integrity_checked": "Checked integrity",
+    "tampering_detected": "Tampering detected",
+    "account_locked": "Account locked",
+    "alerts_changed": "Changed email alerts",
 }
 
 
@@ -250,3 +261,65 @@ class RecipientsPage(Page):
                 lambda: self._app.documents.remove_recipient(self._user, email),
                 f"{email} was removed.",
             )
+
+
+class AlertsPage(Page):
+    def __init__(self, app: Application, user: User):
+        super().__init__(app, user, "Email alerts")
+        text = (
+            "DocGuard emails you through Resend when stored data was altered, an account is locked"
+            " after wrong PINs, or an unprotected copy is exported. Emails include names and"
+            " document titles, never document contents."
+        )
+        self.body.addWidget(label(text, "muted", wrap=True))
+        form = QFormLayout()
+        form.setSpacing(12)
+        self.email = QLineEdit()
+        self.email.setPlaceholderText("Leave empty to turn alerts off")
+        self.key = QLineEdit()
+        self.key.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("Send alerts to", self.email)
+        form.addRow("Resend API key", self.key)
+        self.body.addLayout(form)
+        row = QHBoxLayout()
+        row.addWidget(button("Save", self.save, "primary"))
+        self.test_button = button("Send test email", self.test)
+        row.addWidget(self.test_button)
+        row.addStretch()
+        self.body.addLayout(row)
+        self.body.addWidget(self.status)
+        self.body.addStretch()
+        self.refresh()
+
+    def refresh(self):
+        try:
+            recipient = self._app.alerts.recipient(self._user)
+        except DocGuardError as exc:
+            show_status(self.status, str(exc), error=True)
+            return
+        self.email.setText(recipient)
+        saved = self._app.alerts.has_key()
+        self.key.setPlaceholderText("Saved. Type here to replace it." if saved else "re_...")
+        self.test_button.setEnabled(bool(recipient))
+        if self._app.alerts.last_error:
+            show_status(self.status, self._app.alerts.last_error, error=True)
+
+    def save(self):
+        email, key = self.email.text(), self.key.text()
+        success = "Alerts are on." if email.strip() else "Alerts are off."
+        if self.attempt(lambda: self._app.alerts.configure(self._user, email, key), success):
+            self.key.clear()
+
+    def test(self):
+        self.test_button.setEnabled(False)
+        show_status(self.status, "Sending...")
+
+        def done(_):
+            self.test_button.setEnabled(True)
+            show_status(self.status, "Resend accepted the test email. Check your inbox.")
+
+        def failed(error):
+            self.test_button.setEnabled(True)
+            show_status(self.status, message_for(error), error=True)
+
+        in_background(lambda: self._app.alerts.send_test(self._user), done, failed)
